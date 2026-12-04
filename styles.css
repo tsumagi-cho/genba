@@ -237,3 +237,33 @@ body{background:var(--paper)}.site-header{background:#fffdf8f2;border-bottom:1px
 /* Explicit comparison links on selected existing affiliate cards */
 .prose .diy-kit a.amazon-choice { background:#17556a;color:#fff;border:1px solid #17556a;border-radius:.45rem;padding:.6rem .8rem;max-width:100%;box-sizing:border-box;line-height:1.5;font-weight:700;text-decoration:underline;text-underline-offset:.18em; }
 .prose .diy-kit a.amazon-choice:focus-visible { outline:3px solid #b86b23;outline-offset:3px; }
+
+/* DIY photography: licensed reference photographs; bright entry points. */
+.diy-photo-feature{padding-block:clamp(1.6rem,4vw,3.2rem)}
+.diy-photo-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1.25rem}
+.diy-photo-intro .eyebrow{color:#35644e}
+.diy-photo-intro h2{color:#254d3c;font-size:clamp(1.45rem,3vw,2.2rem);line-height:1.4;margin:.35rem 0}
+.diy-photo-intro p{color:#465c4e;margin:.25rem 0}
+.diy-photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.2rem}
+.diy-photo-card{min-width:0;display:flex;flex-direction:column;border:1px solid #dce4d6;background:#fff;border-radius:1rem;overflow:hidden;box-shadow:0 5px 16px #263f2510}
+.diy-photo-main{display:flex;flex-direction:column;flex:1;color:#264b3c;text-decoration:none}
+.diy-photo-main:focus-visible{outline:3px solid #b56a26;outline-offset:-4px}
+.diy-photo-main img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;background:#f1f4e9}
+.diy-photo-card:last-child img{object-fit:contain;background:#f8f6f0}
+.diy-photo-copy{padding:1rem;flex:1}
+.diy-photo-label{color:#315f44;background:#e9f3df;border-radius:.4rem;padding:.2rem .55rem;font-size:.8rem;font-weight:700}
+.diy-photo-copy h3{font-size:1.15rem;line-height:1.5;margin:.65rem 0 .4rem}
+.diy-photo-copy p{font-size:.92rem;line-height:1.65;color:#455b4c;margin:0 0 .8rem}
+.diy-photo-cta{font-size:.92rem;font-weight:700;text-decoration:underline;text-underline-offset:.2em}
+.diy-photo-credit{padding:.6rem 1rem;margin:0;border-top:1px solid #e9ede5;font-size:.72rem;line-height:1.5;color:#536559;overflow-wrap:anywhere}
+.diy-photo-credit a{text-decoration:underline;color:#375e48}
+.diy-photo-note{color:#536559;font-size:.8rem;line-height:1.6;margin:.7rem 0 0}
+body:has(.diy-photo-feature) .hero{background:linear-gradient(120deg,#f8f5e9,#e5f1df)}
+body:has(.diy-photo-feature) .hero h1{color:#234638}
+body:has(.diy-photo-feature) .hero h1 .light{color:#356a45}
+body:has(.diy-photo-feature) .hero .eyebrow{color:#35644e}
+body:has(.diy-photo-feature) .hero-copy{color:#345645}
+body:has(.diy-photo-feature) .hero .button-ghost{color:#264b3c;border-color:#477653;background:transparent}
+body:has(.diy-photo-feature) .hero-art{box-shadow:0 12px 36px #365c392b;transform:none}
+@media(max-width:780px){.diy-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}}
+@media(max-width:520px){.diy-photo-grid{grid-template-columns:minmax(0,1fr)}.diy-photo-intro{align-items:flex-start}.diy-photo-copy{padding:.85rem}}
