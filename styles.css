@@ -299,3 +299,6 @@ body:has(.diy-photo-feature) .hero-art{box-shadow:0 12px 36px #365c392b;transfor
 .global-article-photo img{width:100%;height:auto;object-fit:contain}
 .global-photo-main:focus-visible,.global-index-chips a:focus-visible,.global-choice a:focus-visible{outline:3px solid #b87528;outline-offset:2px}
 @media(max-width:620px){.global-photo-grid{grid-template-columns:1fr;gap:.9rem}.global-index-chips{grid-template-columns:repeat(2,minmax(0,1fr))}.global-photo-copy{padding:.85rem}}
+
+/* Reader-oriented static topic navigation */
+.focus-directory{padding-block:1.5rem}.focus-directory h2{font-size:clamp(1.25rem,2.5vw,1.65rem);color:#234b4b;margin:0 0 .9rem}.focus-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem}.focus-topic{min-width:0;background:#f7faf7;border:1px solid #cdded5;border-radius:.65rem;padding:1rem}.focus-topic h3{font-size:1.06rem;color:#255d4b;margin:0 0 .35rem}.focus-topic p{font-size:.88rem;color:#456257;margin:.25rem 0 .65rem}.focus-topic ul{margin:0;padding-left:1.15rem}.focus-topic li{margin:.4rem 0;line-height:1.55}.focus-topic a{color:#145b69;text-decoration:underline;text-underline-offset:.15em}.focus-topic a:focus-visible{outline:2px solid #946128;outline-offset:3px}@media(max-width:620px){.focus-grid{grid-template-columns:1fr}}
