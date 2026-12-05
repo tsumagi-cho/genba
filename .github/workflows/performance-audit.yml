@@ -1,0 +1,42 @@
+name: Lighthouse performance audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/performance-audit.yml'
+permissions:
+  contents: read
+jobs:
+  mobile-performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Measure public pages (mobile simulation)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROME_PATH"
+          mkdir -p /tmp/genba-lighthouse
+          for page in index category-diy articles/drill-guide; do
+            url="https://tsumagi-cho.github.io/genba/"
+            if [ "$page" != index ]; then url="$url$page.html"; fi
+            file="/tmp/genba-lighthouse/${page//\//-}.json"
+            npx --yes lighthouse@13.4.1 "$url" --only-categories=performance --chrome-flags="--headless --no-sandbox" --output=json --output-path="$file" --quiet
+            node - "$file" <<'NODE'
+          const fs = require('node:fs');
+          const r = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          if (r.runtimeError) throw new Error(JSON.stringify(r.runtimeError));
+          const a = r.audits;
+          const report = {url:r.finalDisplayedUrl || r.finalUrl, lighthouse:r.lighthouseVersion,
+            performance:Math.round(r.categories.performance.score*100),
+            lcpMs:a['largest-contentful-paint'].numericValue,
+            cls:a['cumulative-layout-shift'].numericValue,
+            unusedJsBytes:a['unused-javascript']?.details?.overallSavingsBytes ?? null,
+            unusedCssBytes:a['unused-css-rules']?.details?.overallSavingsBytes ?? null,
+            imageDiagnostics:a['image-delivery-insight']?.details?.items ?? a['uses-optimized-images']?.details?.items ?? []};
+          console.log(JSON.stringify(report));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '\n```json\n'+JSON.stringify(report,null,2)+'\n```\n');
+          NODE
+          done
