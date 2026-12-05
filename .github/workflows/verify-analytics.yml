@@ -29,7 +29,7 @@ jobs:
                   if tag=='a' and a.get('data-s4u-event') in ('amazon-click','diamond-kogyo-click'): self.events.append(a['data-s4u-event'])
                   if tag=='meta' and a.get('http-equiv','').lower()=='content-security-policy': self.csp=a.get('content','')
           base='https://tsumagi-cho.github.io/genba/'
-          for p in ('','articles/window-insulation.html','articles/concrete-pre-drilling-scan.html','editorial.html'):
+          for p in ('','articles/window-insulation.html','articles/concrete-pre-drilling-scan.html','editorial.html','articles/water-pipe-freeze-thaw.html','articles/winter-condensation-dew-point.html','articles/drill-guide.html','articles/core-cutting-slurry-management.html','category-diy.html','category-methods.html'):
               try:
                   status,body,_=fetch(base+p)
                   a=Audit(); a.feed(body.decode('utf-8'))
@@ -60,5 +60,15 @@ jobs:
                                   if isinstance(row,dict) and any(row.get(x) in ('amazon-click','diamond-kogyo-click') for x in ('name','event','label','key')):
                                       print('fixed_event',json.dumps({x:y for x,y in row.items() if (x in ('name','event','label','key') and y in ('amazon-click','diamond-kogyo-click')) or (allow.fullmatch(x) and isinstance(y,(int,float)) and not isinstance(y,bool))}))
               inspect(d)
+              totals=d.get('totals',{})
+              print('numeric_totals',json.dumps({k:totals[k] for k in ('all','today','yesterday','hits','unique') if isinstance(totals.get(k),(int,float))}))
+              for row in d.get('daily',[])[-7:]:
+                  if isinstance(row,dict) and re.fullmatch(r'\d{4}-\d{2}-\d{2}',str(row.get('date',''))):
+                      print('daily_counts',json.dumps({'date':row['date'],**{k:row[k] for k in ('hits','unique','bots') if isinstance(row.get(k),(int,float))}}))
+              for row in d.get('pages',[]):
+                  if not isinstance(row,dict):continue
+                  u=str(row.get('url',''))
+                  if re.fullmatch(r'(?:https://tsumagi-cho\.github\.io)?/genba/(?:[a-zA-Z0-9_/-]+\.html)?',u) and isinstance(row.get('hits'),(int,float)):
+                      print('site_page_counts',json.dumps({'page':u,'hits':row['hits']}))
           except Exception as e: print('stats_error',type(e).__name__)
           PY
