@@ -65,3 +65,33 @@ box.addEventListener('input',search);box.addEventListener('focus',()=>{if(box.va
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',openHomePanels,{once:true});else openHomePanels();
   window.addEventListener('hashchange',openHomePanels);
 })();
+
+// Reader-purpose switching is scoped to the homepage recommendations; global search stays complete.
+(() => {
+  const initAudience = () => {
+    const selector = document.querySelector('#audience-selector');
+    if (!selector) return;
+    const buttons = [...selector.querySelectorAll('button[data-audience]')];
+    const panels = [...document.querySelectorAll('[data-audience-panel]')];
+    const status = document.querySelector('#audience-status');
+    if (buttons.length !== 3 || panels.length !== 3 || !status) return;
+    const messages = {all:'全7ジャンルのおすすめ記事を表示しています。',home:'庭・住まいの補修・設備点検・工具など、暮らしに役立つ記事を表示しています。',pro:'設計・施工・劣化診断・管理組合向けの実務記事を表示しています。'};
+    const show = mode => {
+      if (!Object.prototype.hasOwnProperty.call(messages,mode)) mode='all';
+      for (const button of buttons) button.setAttribute('aria-pressed',String(button.dataset.audience===mode));
+      for (const panel of panels) panel.hidden=panel.dataset.audiencePanel!==mode;
+      status.textContent=messages[mode]+' 全記事検索はどの入口からも利用できます。';
+    };
+    const revealAnchor = () => {
+      let id;try{id=decodeURIComponent(location.hash.slice(1));}catch{return;}
+      const target=id&&document.getElementById(id);
+      const panel=target?.closest('[data-audience-panel]');
+      if(panel)show(panel.dataset.audiencePanel);
+    };
+    buttons.forEach(button=>button.addEventListener('click',()=>show(button.dataset.audience)));
+    selector.hidden=false;
+    show('all');revealAnchor();
+    window.addEventListener('hashchange',revealAnchor);
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initAudience,{once:true});else initAudience();
+})();
