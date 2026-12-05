@@ -18,7 +18,7 @@ jobs:
           set -euo pipefail
           # Check that the responsive image release is visible before auditing.
           for i in $(seq 1 12); do
-            if curl -fsS --max-time 10 https://tsumagi-cho.github.io/genba/ | grep -q 'hero-garden-mobile.webp'; then break; fi
+            if curl -fsS --max-time 10 -o /tmp/genba-published.html https://tsumagi-cho.github.io/genba/ && grep -q 'hero-garden-mobile.webp' /tmp/genba-published.html; then echo "Published responsive image release verified"; break; fi
             if [ "$i" = 12 ]; then echo "Published responsive image release not verified"; exit 1; fi
             sleep 5
           done
