@@ -1,0 +1,64 @@
+name: Verify analytics deployment
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-analytics.yml']
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read aggregate statistics and validate live HTML
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, re, urllib.request, urllib.error
+          from html.parser import HTMLParser
+          def fetch(url):
+              req=urllib.request.Request(url,headers={'User-Agent':'GenbaAnalyticsAudit/1.0','Cache-Control':'no-cache'})
+              with urllib.request.urlopen(req,timeout=15) as r:
+                  return r.status, r.read(2000000), r.headers.get('Content-Type','')
+          class Audit(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.scripts=[]; self.events=[]; self.csp=''
+              def handle_starttag(self,tag,attrs):
+                  a=dict(attrs)
+                  if tag=='script' and a.get('src')=='https://www.stats4u.net/s4u.js': self.scripts.append(a.get('data-id'))
+                  if tag=='a' and a.get('data-s4u-event') in ('amazon-click','diamond-kogyo-click'): self.events.append(a['data-s4u-event'])
+                  if tag=='meta' and a.get('http-equiv','').lower()=='content-security-policy': self.csp=a.get('content','')
+          base='https://tsumagi-cho.github.io/genba/'
+          for p in ('','articles/window-insulation.html','articles/concrete-pre-drilling-scan.html','editorial.html'):
+              try:
+                  status,body,_=fetch(base+p)
+                  a=Audit(); a.feed(body.decode('utf-8'))
+                  print(json.dumps({'page':p or 'TOP','http':status,'counter_scripts':len(a.scripts),'correct_id':a.scripts==['4227535141'],'amazon_events':a.events.count('amazon-click'),'company_events':a.events.count('diamond-kogyo-click'),'csp_script':"script-src 'self' https://www.stats4u.net;" in a.csp,'csp_connect':"connect-src 'self' https://www.stats4u.net;" in a.csp,'privacy_section':b'id="access-analytics"' in body},ensure_ascii=True))
+              except Exception as e: print('page_error',p,type(e).__name__)
+          # This is a public aggregate export, not an owner API. Never log raw payload,
+          # visitor addresses, arbitrary URL values, secrets or query strings.
+          try:
+              status,body,ctype=fetch('https://www.stats4u.net/live/4227535141/stats.json')
+              d=json.loads(body)
+              print('stats_http',status,'json_type',type(d).__name__)
+              safe_key=re.compile(r'^[A-Za-z_][A-Za-z0-9_-]{0,63}$')
+              allow=re.compile(r'^(visitors?|unique[_-]?visitors?|views?|page[_-]?views?|hits?|visits?|count|total|today|yesterday|last[_-]?30[_-]?days|bot[s]?|events?|clicks?)$',re.I)
+              def inspect(obj,path='',depth=0):
+                  if depth>4:return
+                  if isinstance(obj,dict):
+                      keys=[k for k in obj if safe_key.fullmatch(k)]
+                      print('schema',path or 'root',json.dumps(keys[:60]))
+                      for k in keys[:60]:
+                          v=obj[k]
+                          if isinstance(v,(int,float)) and not isinstance(v,bool) and allow.fullmatch(k):print('aggregate',path+'/'+k,v)
+                          elif isinstance(v,dict):inspect(v,path+'/'+k,depth+1)
+                          elif isinstance(v,list):
+                              print('rows',path+'/'+k,len(v))
+                              if v and isinstance(v[0],dict):print('row_schema',path+'/'+k,json.dumps([x for x in v[0] if safe_key.fullmatch(x)][:30]))
+                              # only explicit fixed event labels, never arbitrary strings
+                              for row in v:
+                                  if isinstance(row,dict) and any(row.get(x) in ('amazon-click','diamond-kogyo-click') for x in ('name','event','label','key')):
+                                      print('fixed_event',json.dumps({x:y for x,y in row.items() if (x in ('name','event','label','key') and y in ('amazon-click','diamond-kogyo-click')) or (allow.fullmatch(x) and isinstance(y,(int,float)) and not isinstance(y,bool))}))
+              inspect(d)
+          except Exception as e: print('stats_error',type(e).__name__)
+          PY
