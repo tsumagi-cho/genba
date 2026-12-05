@@ -27,3 +27,25 @@ box.addEventListener('input',search);box.addEventListener('focus',()=>{if(box.va
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', normalizeInternalArrows, {once:true});
   else normalizeInternalArrows();
 })();
+
+// Consistent affiliate identification in the footer. Static copies on the home
+// and DIY pages also work without JavaScript; in-article ad labels stay intact.
+(() => {
+  const ensureAffiliateFooter = () => {
+    const footer = document.querySelector('footer.site-footer');
+    if (!footer || footer.querySelector('.affiliate-footer-note')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'wrap';
+    const note = document.createElement('p');
+    note.className = 'affiliate-footer-note';
+    note.textContent = 'Amazonのアソシエイトとして、現場技術のつなぎ帖は適格販売により収入を得ています。 ';
+    const policy = document.createElement('a');
+    policy.href = '/genba/editorial.html';
+    policy.textContent = '広告・編集方針';
+    note.append(policy);
+    wrap.append(note);
+    footer.append(wrap);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ensureAffiliateFooter, {once:true});
+  else ensureAffiliateFooter();
+})();
