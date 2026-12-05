@@ -1,0 +1,121 @@
+name: Audit Google search readiness
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/audit-search-readiness.yml']
+permissions: {}
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Read-only audit of all articles and static discovery routes
+        shell: bash
+        run: |
+          set -eu
+          git clone --quiet --depth 1 https://github.com/tsumagi-cho/genba.git site
+          cd site
+          git rev-parse HEAD
+          python3 - <<'PY'
+          import json,re,collections,pathlib,xml.etree.ElementTree as ET
+          from html.parser import HTMLParser
+          from urllib.parse import urljoin,urlsplit,unquote
+          root=pathlib.Path('.').resolve()
+          base='https://tsumagi-cho.github.io/genba/'
+          class Page(HTMLParser):
+              def __init__(self):
+                  super().__init__(convert_charrefs=True)
+                  self.canonical=[]; self.desc=[]; self.robots=[]; self.links=[]; self.ld=[]; self.og={}; self.title=[]; self.h1=[]; self.mode=None; self.buf=[]
+              def handle_starttag(self,tag,attrs):
+                  a=dict(attrs)
+                  if tag=='link' and 'canonical' in a.get('rel','').split(): self.canonical.append(a.get('href',''))
+                  if tag=='meta':
+                      n=a.get('name','').lower()
+                      if n=='description': self.desc.append(a.get('content',''))
+                      if n in ('robots','googlebot'): self.robots.append(a.get('content',''))
+                      if a.get('property','').startswith('og:'): self.og[a['property']]=a.get('content','')
+                  if tag=='a' and a.get('href'): self.links.append(a['href'])
+                  if tag in ('title','h1') or (tag=='script' and a.get('type')=='application/ld+json'):
+                      self.mode=tag; self.buf=[]
+              def handle_data(self,d):
+                  if self.mode: self.buf.append(d)
+              def handle_endtag(self,tag):
+                  if self.mode==tag:
+                      v=''.join(self.buf).strip()
+                      if tag=='script': self.ld.append(v)
+                      elif tag=='title': self.title.append(v)
+                      elif tag=='h1': self.h1.append(v)
+                      self.mode=None
+          def parse(p):
+              a=Page(); a.feed(p.read_text(encoding='utf-8')); return a
+          def target(href,source):
+              u=urlsplit(urljoin(base+source,href))
+              if u.scheme not in ('http','https') or u.netloc!='tsumagi-cho.github.io' or not u.path.startswith('/genba/'):return None
+              p=unquote(u.path[len('/genba/'):])
+              if not p or p.endswith('/'):p+='index.html'
+              return p
+          m=re.search(r'const ARTICLE_CATALOG\s*=\s*(\[[\s\S]*?\]);',pathlib.Path('catalog.js').read_text())
+          if not m: raise ValueError('catalog format not recognized')
+          data=json.loads(m[1])
+          urls=[x.text for x in ET.parse('sitemap.xml').getroot().findall('{*}url/{*}loc')]
+          guide=parse(pathlib.Path('article-guide.html'))
+          cats={c:parse(pathlib.Path('category-'+c+'.html')) for c in ('diy','domestic','infrastructure','inspection','global','tools','methods')}
+          homepage=parse(pathlib.Path('index.html'))
+          expected={f"articles/{e['slug']}.html" for e in data}
+          pages={}; issues=collections.defaultdict(list); titles=collections.defaultdict(list); descriptions=collections.defaultdict(list)
+          def mark(k,p):issues[k].append(p)
+          def types(obj):
+              if isinstance(obj,list):
+                  for x in obj:yield from types(x)
+              elif isinstance(obj,dict):
+                  t=obj.get('@type',[])
+                  yield from ([t] if isinstance(t,str) else t if isinstance(t,list) else [])
+                  if '@graph' in obj:yield from types(obj['@graph'])
+          for p in sorted(expected):
+              f=pathlib.Path(p)
+              if not f.is_file():mark('missing_file',p);continue
+              a=parse(f);pages[p]=a
+              if a.canonical!=[base+p]:mark('canonical_mismatch',p)
+              if any(re.search(r'\bnoindex\b|\bnone\b',v,re.I) for v in a.robots):mark('noindex',p)
+              if len(a.title)!=1 or not a.title[0]:mark('title_missing_or_multiple',p)
+              else:titles[a.title[0]].append(p)
+              if len(a.h1)!=1 or not a.h1[0]:mark('h1_missing_or_multiple',p)
+              if len(a.desc)!=1 or not a.desc[0]:mark('description_missing_or_multiple',p)
+              else:descriptions[a.desc[0]].append(p)
+              t=set()
+              for raw in a.ld:
+                  try:t.update(types(json.loads(raw)))
+                  except Exception:mark('invalid_jsonld',p)
+              if not t.intersection({'Article','TechArticle','BlogPosting','NewsArticle'}):mark('article_schema_missing',p)
+              if 'BreadcrumbList' not in t:mark('breadcrumb_schema_missing',p)
+              if not all(a.og.get(k) for k in ('og:title','og:description','og:url','og:type')):mark('og_missing',p)
+              if base+p not in urls:mark('missing_sitemap',p)
+              if p not in {target(x,'article-guide.html') for x in guide.links}:mark('missing_guide_link',p)
+              if not any(p in {target(x,'category-'+c+'.html') for x in cp.links} for c,cp in cats.items()):mark('missing_category_link',p)
+              for h in a.links:
+                  dest=target(h,p)
+                  if dest and not pathlib.Path(dest).is_file():mark('broken_local_link',p+' -> '+dest)
+          for k,v in titles.items():
+              if len(v)>1:issues['duplicate_title'].extend(v)
+          for k,v in descriptions.items():
+              if len(v)>1:issues['duplicate_description'].extend(v)
+          # Follow real static HTML links from the homepage, not JavaScript-only catalog entries.
+          seen={'index.html'}; queue=collections.deque(['index.html'])
+          while queue:
+              p=queue.popleft(); a=pages.get(p)
+              if a is None:
+                  f=pathlib.Path(p)
+                  if not f.is_file() or f.suffix.lower()!='.html':continue
+                  a=parse(f)
+              for h in a.links:
+                  d=target(h,p)
+                  if d and d.endswith('.html') and d not in seen and pathlib.Path(d).is_file():
+                      seen.add(d);queue.append(d)
+          issues['unreachable_static']=sorted(expected-seen)
+          issues['sitemap_missing_file']=[u for u in urls if (p:=target(u,'index.html')) and not pathlib.Path(p).is_file()]
+          issues['duplicate_sitemap_url']=[u for u,n in collections.Counter(urls).items() if n>1]
+          print('AUDIT_TOTALS',json.dumps({'catalog':len(data),'unique_article_paths':len(expected),'article_files':len(pages),'sitemap_urls':len(urls),'reachable_articles':len(expected&seen)},ensure_ascii=True))
+          for k in sorted(issues):
+              v=sorted(set(issues[k]));print('AUDIT_ISSUE',json.dumps({'check':k,'count':len(v),'examples':v[:12]},ensure_ascii=True))
+          PY
