@@ -12,38 +12,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - name: Prepare responsive WebP variants (read-only)
-        shell: bash
-        run: |
-          set -euo pipefail
-          git clone --quiet --no-checkout https://github.com/tsumagi-cho/genba.git /tmp/genba-source
-          git -C /tmp/genba-source checkout --quiet "$GITHUB_SHA"
-          echo "GENBA_TREE $(git -C /tmp/genba-source rev-parse 'HEAD^{tree}')"
-          python3 -m venv /tmp/genba-image-venv
-          /tmp/genba-image-venv/bin/pip -q install Pillow==11.3.0
-          /tmp/genba-image-venv/bin/python - <<'PY'
-          from PIL import Image
-          from pathlib import Path
-          import base64, json
-          root = Path('/tmp/genba-source/assets')
-          for name,width,quality in [('hero-garden',720,72),('diy-gravel',720,72),('tools-workbench',480,76)]:
-              source = root / (name+'.webp')
-              im = Image.open(source).convert('RGB')
-              im.thumbnail((width, 2000), Image.Resampling.LANCZOS)
-              out = Path('/tmp') / (name+'-mobile.webp')
-              im.save(out, 'WEBP', quality=quality, method=6)
-              data = out.read_bytes()
-              with Image.open(out) as check:
-                  check.verify()
-              print('GENBA_IMAGE '+json.dumps({'path':'assets/'+out.name,'width':im.width,'height':im.height,'bytes':len(data),'originalBytes':source.stat().st_size}),flush=True)
-              encoded=base64.b64encode(data).decode('ascii')
-              for i in range(0,len(encoded),4000):
-                  print('GENBA_DATA '+name+' '+str(i//4000)+' '+encoded[i:i+4000],flush=True)
-          PY
       - name: Measure public pages (mobile simulation)
         shell: bash
         run: |
           set -euo pipefail
+          # Check that the responsive image release is visible before auditing.
+          for i in $(seq 1 12); do
+            if curl -fsS --max-time 10 https://tsumagi-cho.github.io/genba/ | grep -q 'hero-garden-mobile.webp'; then break; fi
+            if [ "$i" = 12 ]; then echo "Published responsive image release not verified"; exit 1; fi
+            sleep 5
+          done
           export CHROME_PATH="$(command -v google-chrome || command -v chromium)"
           test -x "$CHROME_PATH"
           mkdir -p /tmp/genba-lighthouse

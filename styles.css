@@ -357,3 +357,6 @@ button:not(:disabled),.site-search button,.library-pagination button{min-width:4
  #main-content{scroll-margin-top:1rem}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Serve the measured lighter photo on narrow home viewports; preserve desktop and original assets. */
+@media(max-width:600px){.home-page .hero-art{background-image:url("assets/hero-garden-mobile.webp")}}
