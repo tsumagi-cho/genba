@@ -368,3 +368,11 @@ button:not(:disabled),.site-search button,.library-pagination button{min-width:4
 .home-practice-feature>p{font-size:.875rem;line-height:1.55;margin:0 0 .75rem;color:#405d67}
 .home-practice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
 @media(max-width:600px){.home-practice-feature{padding:.75rem}.home-practice-grid{grid-template-columns:1fr;gap:.5rem}}
+
+/* Always-visible practical category shortcuts and compact article summaries. */
+.home-practice-shortcuts{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 .85rem}
+.home-practice-shortcuts a{display:inline-flex;align-items:center;min-height:44px;padding:.4rem .8rem;border:1px solid #176878;border-radius:.4rem;background:#fff;color:#174c57;font-weight:700;font-size:.875rem;text-decoration:underline;text-underline-offset:.15em}
+.home-practice-shortcuts a:focus-visible{outline:2px solid #176878;outline-offset:3px}
+.home-practice-grid .home-category-card li p{margin:0 0 .55rem;color:#405d67;font-size:.8rem;line-height:1.5}
+.home-practice-feature .home-category-count{display:block}
+@media(max-width:600px){.home-practice-shortcuts a{flex:1 1 100%}}
