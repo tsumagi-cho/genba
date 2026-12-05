@@ -117,5 +117,5 @@ jobs:
           issues['duplicate_sitemap_url']=[u for u,n in collections.Counter(urls).items() if n>1]
           print('AUDIT_TOTALS',json.dumps({'catalog':len(data),'unique_article_paths':len(expected),'article_files':len(pages),'sitemap_urls':len(urls),'reachable_articles':len(expected&seen)},ensure_ascii=True))
           for k in sorted(issues):
-              v=sorted(set(issues[k]));print('AUDIT_ISSUE',json.dumps({'check':k,'count':len(v),'examples':v[:12]},ensure_ascii=True))
+              v=sorted(set(issues[k]));print('AUDIT_ISSUE',json.dumps({'check':k,'count':len(v),'examples':v},ensure_ascii=True))
           PY
