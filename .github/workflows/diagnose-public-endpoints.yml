@@ -1,0 +1,32 @@
+name: Diagnose public endpoints
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/diagnose-public-endpoints.yml']
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check DNS and HTTP without executing tracking scripts
+        shell: bash
+        run: |
+          set +e
+          for host in tsumagi-cho.github.io www.stats4u.net example.com; do
+            echo "DNS: $host"
+            getent ahostsv4 "$host" | head -n 3
+          done
+          for url in \
+            'https://example.com/' \
+            'https://tsumagi-cho.github.io/genba/' \
+            'https://tsumagi-cho.github.io/genba/articles/window-insulation.html' \
+            'https://www.stats4u.net/s4u.js' \
+            'https://www.stats4u.net/live/4227535141' \
+            'https://www.stats4u.net/live/4227535141/stats.json'; do
+            echo "Probe: $url"
+            curl --silent --show-error --location --max-redirs 5 --connect-timeout 8 --max-time 18 --output /dev/null --write-out 'HTTP=%{http_code} type=%{content_type} dns=%{time_namelookup} total=%{time_total}\n' "$url"
+            echo "curl_exit=$?"
+          done
+          exit 0
