@@ -5,7 +5,7 @@ let libraryPage=0;const libraryPageSize=12;function renderLibrary(reset=true){if
 if(input&&target){input.addEventListener('input',renderLibrary);chips.forEach(c=>c.addEventListener('click',()=>{active=c.dataset.filter;chips.forEach(b=>{b.classList.toggle('active',b===c);b.setAttribute('aria-pressed',String(b===c));});renderLibrary();}));const incoming=new URLSearchParams(location.search).get('q');if(incoming){input.value=incoming;renderLibrary();document.querySelector('#library')?.scrollIntoView();}else renderLibrary();}
 const header=document.querySelector('.site-header .wrap');if(!header||header.querySelector('.site-search'))return;const form=document.createElement('form');form.className='site-search';form.setAttribute('role','search');form.setAttribute('aria-label','サイト内検索');const box=document.createElement('input');box.type='search';box.name='q';box.placeholder='サイト内の記事を検索';box.setAttribute('aria-label','サイト内の記事を検索');box.autocomplete='off';box.setAttribute('aria-controls','site-search-suggestions');box.setAttribute('aria-expanded','false');const button=document.createElement('button');button.type='submit';button.textContent='検索';const results=document.createElement('div');results.className='site-search-results';results.id='site-search-suggestions';results.setAttribute('role','region');results.setAttribute('aria-label','検索候補');results.hidden=true;form.append(box,button,results);const nav=header.querySelector('.nav');header.insertBefore(form,nav||null);const articleUrl=slug=>'/genba/articles/'+slug+'.html';const closeSuggestions=()=>{results.hidden=true;box.setAttribute('aria-expanded','false');};
 function search(){const q=box.value.trim().toLocaleLowerCase();results.replaceChildren();if(!q){closeSuggestions();return [];}const found=ARTICLE_CATALOG.filter(x=>[x.title,x.topic,x.country||'',x.searchText||''].join(' ').toLocaleLowerCase().includes(q)).slice(0,8);for(const item of found){const a=document.createElement('a');a.className='site-search-result';a.href=articleUrl(item.slug);a.textContent=item.title+'　— '+item.topic;results.append(a);}if(!found.length){const msg=document.createElement('p');msg.className='site-search-empty';msg.textContent='該当する記事はありません。別の言葉で検索してください。';results.append(msg);}results.hidden=false;box.setAttribute('aria-expanded','true');return found;}
-box.addEventListener('input',search);box.addEventListener('focus',()=>{if(box.value.trim())search();});form.addEventListener('submit',e=>{e.preventDefault();const q=box.value.trim();if(!q){closeSuggestions();box.focus();return;}const found=search();if(found.length===1){location.href=articleUrl(found[0].slug);return;}if(input&&target){const panel=document.querySelector('#library-panel');if(panel)panel.open=true;active='all';chips.forEach(b=>{const selected=b.dataset.filter==='all';b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));});input.value=q;renderLibrary();document.querySelector('#library')?.scrollIntoView({behavior:'smooth'});closeSuggestions();return;}location.href='/genba/?q='+encodeURIComponent(q)+'#library';});form.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSuggestions();box.focus();}});document.addEventListener('click',e=>{if(!form.contains(e.target))closeSuggestions();});
+box.addEventListener('input',search);box.addEventListener('focus',()=>{if(box.value.trim())search();});form.addEventListener('submit',e=>{e.preventDefault();const q=box.value.trim();if(!q){closeSuggestions();box.focus();return;}const found=search();if(found.length===1){location.href=articleUrl(found[0].slug);return;}if(input&&target){const panel=document.querySelector('#library-panel');if(panel)panel.open=true;active='all';chips.forEach(b=>{const selected=b.dataset.filter==='all';b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));});input.value=q;renderLibrary();document.querySelector('#library')?.scrollIntoView({behavior:'smooth'});closeSuggestions();return;}location.href='/genba/?q='+encodeURIComponent(q)+'#library';});form.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSuggestions();box.focus();}});form.addEventListener('focusout',e=>{if(!form.contains(e.relatedTarget))closeSuggestions();});document.addEventListener('click',e=>{if(!form.contains(e.target))closeSuggestions();});
 })();
 
 // Internal navigation convention: article cards say "記事を読む →";
@@ -94,4 +94,49 @@ box.addEventListener('input',search);box.addEventListener('focus',()=>{if(box.va
     window.addEventListener('hashchange',revealAnchor);
   };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initAudience,{once:true});else initAudience();
+})();
+
+/* Accessible page landmarks and a native-button mobile navigation disclosure. */
+(() => {
+  const initAccessibility = () => {
+    const header=document.querySelector('.site-header');
+    let main=document.querySelector('main,[role="main"]');
+    if(!main){
+      const layout=document.querySelector('.article-layout');
+      const hero=document.querySelector('.article-hero');
+      if(layout && hero && layout.parentNode===hero.parentNode && hero.nextElementSibling===layout){
+        main=document.createElement('main');
+        hero.parentNode.insertBefore(main,hero);
+        main.append(hero,layout);
+      }else if(layout){main=layout;main.setAttribute('role','main');}
+    }
+    if(main && !document.querySelector('.skip-content')){
+      if(!main.id)main.id='main-content';
+      main.setAttribute('tabindex','-1');
+      const skip=document.createElement('a');
+      skip.className='skip-content';skip.href='#'+main.id;skip.textContent='本文へスキップ';
+      document.body.insertBefore(skip,document.body.firstChild);
+      skip.addEventListener('click',()=>{main.focus({preventScroll:true});});
+    }
+    if(!header)return;
+    const nav=header.querySelector('.nav');
+    if(!nav || header.querySelector('.a11y-menu-toggle'))return;
+    if(!nav.hasAttribute('aria-label'))nav.setAttribute('aria-label','主要メニュー');
+    if(!nav.id)nav.id='site-navigation';
+    const menu=document.createElement('button');
+    menu.type='button';menu.className='a11y-menu-toggle';menu.textContent='メニュー';
+    menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-controls',nav.id);
+    const setOpen=open=>{
+      nav.classList.toggle('is-open',open);
+      menu.setAttribute('aria-expanded',String(open));
+    };
+    const brand=header.querySelector('.brand');
+    if(brand)brand.insertAdjacentElement('afterend',menu);else nav.parentNode.insertBefore(menu,nav);
+    header.classList.add('has-menu-toggle');
+    menu.addEventListener('click',()=>setOpen(menu.getAttribute('aria-expanded')!=='true'));
+    header.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&menu.getAttribute('aria-expanded')==='true'&&window.matchMedia('(max-width:880px)').matches){setOpen(false);menu.focus();}
+    });
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initAccessibility,{once:true});else initAccessibility();
 })();
