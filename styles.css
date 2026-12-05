@@ -360,3 +360,11 @@ button:not(:disabled),.site-search button,.library-pagination button{min-width:4
 
 /* Serve the measured lighter photo on narrow home viewports; preserve desktop and original assets. */
 @media(max-width:600px){.home-page .hero-art{background-image:url("assets/hero-garden-mobile.webp")}}
+
+
+/* Practical categories: emphasize existing cards without duplicating articles. */
+.home-practice-feature{grid-column:1/-1;min-width:0;padding:1rem;border:1px solid #bfd0d2;border-left:4px solid #176878;border-radius:.65rem;background:#edf5f4;color:#173f50}
+.home-practice-feature>h3{font-size:1.15rem;line-height:1.4;margin:0 0 .25rem;color:#173f50}
+.home-practice-feature>p{font-size:.875rem;line-height:1.55;margin:0 0 .75rem;color:#405d67}
+.home-practice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+@media(max-width:600px){.home-practice-feature{padding:.75rem}.home-practice-grid{grid-template-columns:1fr;gap:.5rem}}
