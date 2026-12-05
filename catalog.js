@@ -150,3 +150,35 @@ box.addEventListener('input',e=>{if(!e.isComposing)search();});box.addEventListe
   };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initAccessibility,{once:true});else initAccessibility();
 })();
+
+
+// Site-wide editorial navigation policy for older static pages.
+(() => {
+  const applyEditorialNavigation = () => {
+    const isPage = (link, name) => {
+      try { const u=new URL(link.getAttribute('href'),location.href);return u.origin===location.origin&&u.pathname==='/genba/'+name+'.html'; } catch {return false;}
+    };
+    const nav=document.querySelector('.site-header .nav');
+    if(nav) for(const link of nav.querySelectorAll('a[href]')) if(isPage(link,'advertise'))link.remove();
+    const footer=document.querySelector('footer.site-footer');
+    if(!footer)return;
+    const existing=[...footer.querySelectorAll('a[href]')];
+    const group=footer.querySelector('.footer-main');
+    if(group){
+      const categories=[...group.children].find(col=>[...col.querySelectorAll('a[href]')].some(a=>isPage(a,'category-diy')));
+      if(categories&&!existing.some(a=>isPage(a,'category-infrastructure'))){
+        const link=document.createElement('a');link.href='/genba/category-infrastructure.html';link.textContent='土木・インフラ';
+        const next=[...categories.querySelectorAll('a[href]')].find(a=>isPage(a,'category-inspection'));
+        categories.insertBefore(link,next||null);
+      }
+    }
+    const entries=[['advertise','広告掲載・媒体資料'],['about','お問い合わせ・運営情報']];
+    const missing=entries.filter(([page])=>!existing.some(a=>isPage(a,page)&&(page!=='about'||/お問い合わせ/.test(a.textContent))));
+    if(missing.length){
+      const wrap=document.createElement('div');wrap.className='wrap footer-bottom';
+      missing.forEach(([page,label],i)=>{if(i)wrap.append('　｜　');const link=document.createElement('a');link.href='/genba/'+page+'.html';link.textContent=label;wrap.append(link);});
+      footer.append(wrap);
+    }
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',applyEditorialNavigation,{once:true});else applyEditorialNavigation();
+})();
