@@ -305,3 +305,8 @@ body:has(.diy-photo-feature) .hero-art{box-shadow:0 12px 36px #365c392b;transfor
 
 /* Reader-controlled sharing, no embedded social tracking scripts. */
 .article-share{border-top:1px solid #cdded5;margin-top:2rem;padding:1.15rem 0}.article-share h2{font-size:1.1rem;margin:.3rem 0}.article-share p{font-size:.88rem;color:inherit;margin:.35rem 0 .8rem}.article-share-links{display:flex;flex-wrap:wrap;gap:.55rem}.article-share-links a{display:inline-flex;align-items:center;min-height:44px;padding:.35rem .8rem;border:1px solid #b4cfc7;border-radius:.45rem;background:#f5faf7;color:#24584a;text-decoration:none;font-size:.9rem;font-weight:600}.article-share-links a:focus-visible{outline:3px solid #a76b22;outline-offset:2px}
+
+/* Site-wide affiliate disclosure: visible, readable and separate from article cards. */
+.site-footer .affiliate-footer-note{margin:1rem 0 0;padding:1rem 0 0;border-top:1px solid #718a98;color:#e5edf1;font-size:.875rem;line-height:1.75;overflow-wrap:anywhere}
+.site-footer .affiliate-footer-note a{color:inherit;text-decoration:underline;text-underline-offset:.15em;white-space:normal}
+.site-footer .affiliate-footer-note a:focus-visible{outline:2px solid #fff;outline-offset:3px}
