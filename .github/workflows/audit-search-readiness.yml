@@ -115,6 +115,7 @@ jobs:
           issues['unreachable_static']=sorted(expected-seen)
           issues['sitemap_missing_file']=[u for u in urls if (p:=target(u,'index.html')) and not pathlib.Path(p).is_file()]
           issues['duplicate_sitemap_url']=[u for u,n in collections.Counter(urls).items() if n>1]
+          # Final verification following legacy metadata rollout (101 articles).
           print('AUDIT_TOTALS',json.dumps({'catalog':len(data),'unique_article_paths':len(expected),'article_files':len(pages),'sitemap_urls':len(urls),'reachable_articles':len(expected&seen)},ensure_ascii=True))
           for k in sorted(issues):
               v=sorted(set(issues[k]));print('AUDIT_ISSUE',json.dumps({'check':k,'count':len(v),'examples':v},ensure_ascii=True))
