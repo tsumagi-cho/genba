@@ -84,7 +84,7 @@ box.addEventListener('input',search);box.addEventListener('focus',()=>{if(box.va
     };
     const revealAnchor = () => {
       let id;try{id=decodeURIComponent(location.hash.slice(1));}catch{return;}
-      const target=id&&document.getElementById(id);
+      const target=id?document.getElementById(id):null;
       const panel=target?.closest('[data-audience-panel]');
       if(panel)show(panel.dataset.audiencePanel);
     };
