@@ -100,9 +100,9 @@ def run():
         updated,reasons=plan(source)
         if source==updated: continue
         assert plan(updated)==(updated,[]),path
-        patch="".join(difflib.unified_diff(source.splitlines(keepends=True),updated.splitlines(keepends=True),fromfile="a/"+path,tofile="b/"+path))
-        # Some existing pages have no final newline: unified diff requires an explicit marker.
-        patch="".join(line if line.endswith("\n") else line+"\n\\ No newline at end of file\n" for line in patch.splitlines(keepends=True))
+        # Preserve individual diff records before joining: one-line HTML may have no final newline.
+        records=difflib.unified_diff(source.splitlines(keepends=True),updated.splitlines(keepends=True),fromfile="a/"+path,tofile="b/"+path)
+        patch="".join(line if line.endswith("\n") else line+"\n\\ No newline at end of file\n" for line in records)
         priority=0 if any(x.endswith("-click") for x in reasons) else 1
         rows.append({"file":path,"priority":priority,"changes":reasons,"audit_rules":sorted(set(byfile.get(path,[])))})
         patches.append((priority,path,patch))
