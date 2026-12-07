@@ -11,6 +11,7 @@ on:
       - 'sitemap.xml'
       - 'robots.txt'
       - 'scripts/site_audit.py'
+      - 'scripts/site_repair_candidates.py'
       - '.github/workflows/site-audit.yml'
 permissions:
   contents: read
@@ -30,10 +31,15 @@ jobs:
         env:
           CHECK_PUBLIC: '1'
         run: python3 scripts/site_audit.py
+      - name: Generate and validate repair candidates
+        run: python3 scripts/site_repair_candidates.py
       - name: Store audit report
         uses: actions/upload-artifact@v4
         with:
           name: site-audit
-          path: audit-output/report.json
+          path: |
+            audit-output/report.json
+            audit-output/repair-candidates.json
+            audit-output/repair-candidates.patch
           retention-days: 7
           if-no-files-found: error
