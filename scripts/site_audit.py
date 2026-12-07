@@ -115,8 +115,15 @@ for f in pages:
         if article: stats["analytics_js_articles"] += 1
         if len(analytics)!=1 or analytics[0].get("data-id")!="4227535141": issue(p,"analytics_config","unexpected count or ID")
     elif article: issue(p,"analytics_js_missing","review privacy policy before migration")
-    if article and not any(a.get("href","").startswith("#") and "skip-content" in a.get("class","").split() for a in page.attrs("a")):
-        issue(p,"skip_link_review","keyboard test required")
+    if article:
+        static_skip = any(a.get("href","").startswith("#") and "skip-content" in a.get("class","").split() for a in page.attrs("a"))
+        shared_accessibility = any(a.get("src") in ("../catalog.js","/genba/catalog.js") for a in page.attrs("script")) and "const initAccessibility" in catalog
+        if static_skip:
+            stats["articles_static_skip_link"] += 1
+        else:
+            if shared_accessibility:
+                stats["articles_shared_skip_link_possible"] += 1
+            issue(p,"skip_link_review","static skip link absent; shared catalog.js may supply it; verify keyboard behavior" if shared_accessibility else "static skip link absent; verify keyboard behavior")
     company_count = 0
     for a in page.attrs("a"):
         href = a.get("href","")
