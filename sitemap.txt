@@ -165,3 +165,6 @@ https://tsumagi-cho.github.io/genba/articles/concrete-pre-drilling-scan.html
 https://tsumagi-cho.github.io/genba/articles/cuco-suicom-half-precast-floor.html
 https://tsumagi-cho.github.io/genba/articles/operating-factory-soil-risk-assessment.html
 https://tsumagi-cho.github.io/genba/articles/concrete-art-precision-circular-opening.html
+https://tsumagi-cho.github.io/genba/articles/bhutan-thimphu-climate-drainage.html
+https://tsumagi-cho.github.io/genba/articles/tunisia-soib-earth-blocks.html
+https://tsumagi-cho.github.io/genba/articles/mongolia-ger-solar-thermal-storage.html
