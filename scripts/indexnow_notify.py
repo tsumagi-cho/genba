@@ -35,31 +35,43 @@ def listed(data):
             and ARTICLE.fullmatch(u[len(BASE):])}
 
 class Body(HTMLParser):
+    VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input",
+            "link", "meta", "param", "source", "track", "wbr"}
+    IGNORE = {"meta", "related", "article-share", "diy-jump", "reading-toc"}
+
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.depth = 0
+        self.stack = []
         self.skip = 0
         self.parts = []
         self.seen = False
 
     def handle_starttag(self, tag, attrs):
+        if not self.stack and tag != "article":
+            return
         if tag == "article":
-            self.depth += 1
             self.seen = True
-        if self.depth and tag in ("script", "style", "noscript"):
-            self.skip += 1
-        if self.depth and not self.skip and tag == "img":
-            self.parts.append(dict(attrs).get("alt", ""))
+        a = dict(attrs)
+        excluded = tag in ("script", "style", "noscript") or bool(
+            set(a.get("class", "").split()) & self.IGNORE)
+        if tag in self.VOID:
+            if not self.skip and not excluded and tag == "img":
+                self.parts.append(a.get("alt", ""))
+            return
+        self.stack.append((tag, excluded))
+        self.skip += int(excluded)
 
     def handle_endtag(self, tag):
-        if self.depth and tag in ("script", "style", "noscript"):
-            self.skip = max(0, self.skip - 1)
-        if tag == "article":
-            self.depth = max(0, self.depth - 1)
+        for i in range(len(self.stack)-1, -1, -1):
+            if self.stack[i][0] == tag:
+                self.skip -= sum(int(item[1]) for item in self.stack[i:])
+                del self.stack[i:]
+                break
 
     def handle_data(self, data):
-        if self.depth and not self.skip:
+        if self.stack and not self.skip:
             self.parts.append(data)
+
 
 def fingerprint(data):
     if data is None:
@@ -174,6 +186,7 @@ def notify(paths, key, key_url):
 def self_test():
     assert fingerprint(b"<article>hello world</article>") == fingerprint(
         b"<article><p>hello  world</p></article><footer>changed</footer>")
+    assert fingerprint(b'<article>hello<p class="meta">old date</p></article>') == fingerprint(b'<article>hello<p class="meta">new date</p><div class="related">more</div></article>')
     assert fingerprint(b"<article>one</article>") != fingerprint(b"<article>two</article>")
     assert fingerprint(b"<main>no article</main>") is None
     assert listed(("<urlset><url><loc>" + BASE + "articles/test.html</loc></url>"
