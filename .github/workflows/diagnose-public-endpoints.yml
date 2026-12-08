@@ -3,14 +3,21 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/diagnose-public-endpoints.yml']
+    paths:
+      - 'articles/**.html'
+      - 'articles/**/*.html'
+      - 'sitemap.xml'
+      - 'scripts/indexnow_notify.py'
+      - '.github/workflows/diagnose-public-endpoints.yml'
 permissions: {}
 jobs:
   probe:
+    if: github.event.repository.private == false
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
       - name: Check DNS and HTTP without executing tracking scripts
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set +e
@@ -30,53 +37,19 @@ jobs:
             echo "curl_exit=$?"
           done
           exit 0
-      - name: Verify existing IndexNow key and submit one newly published article
-        if: github.run_attempt == 1 && github.event_name == 'push'
+      - name: Clone public repository at triggering commit
         shell: bash
         run: |
-          python3 - <<'PY'
-          import json, re, subprocess, tempfile, urllib.request, urllib.error, hashlib, os
-          from pathlib import Path
-          from urllib.parse import urlsplit
-          host = 'tsumagi-cho.github.io'
-          base = 'https://' + host + '/genba/'
-          target = 'articles/mongolia-ger-solar-thermal-storage.html'
-          url = base + target
-          def fetch(u):
-              req=urllib.request.Request(u,headers={'User-Agent':'GenbaSearchAudit/1.0','Cache-Control':'no-cache'})
-              with urllib.request.urlopen(req,timeout=12) as r:
-                  return r.status,r.read(2000000),r.geturl()
-          try:
-              with tempfile.TemporaryDirectory() as tmp:
-                  subprocess.run(['git','clone','--quiet','--depth','1','https://github.com/tsumagi-cho/genba.git',tmp],check=True,timeout=30)
-                  head=subprocess.check_output(['git','-C',tmp,'rev-parse','HEAD'],text=True).strip()
-                  if head != os.environ['GITHUB_SHA']:
-                      print('IndexNow SKIPPED: repository advanced beyond triggering commit'); raise SystemExit(0)
-                  keys=[]
-                  for p in Path(tmp).glob('*.txt'):
-                      if re.fullmatch(r'[A-Za-z0-9-]{8,128}',p.stem) and p.stat().st_size<=512 and p.read_text(encoding='utf-8-sig').strip()==p.stem:
-                          keys.append(p.stem)
-                  print('matching_key_files',len(keys))
-                  if len(keys)!=1:
-                      print('IndexNow SKIPPED: no unambiguous existing key'); raise SystemExit(0)
-                  key=keys[0]
-                  expected=(Path(tmp)/target).read_bytes()
-              key_url=base+key+'.txt'
-              status,body,final=fetch(key_url)
-              valid=status==200 and final==key_url and body.decode('utf-8-sig').strip()==key
-              print('IndexNow key HTTP',status,'content_matches',valid)
-              if not valid: raise SystemExit(0)
-              status,body,final=fetch(url)
-              published=status==200 and final==url and hashlib.sha256(body).digest()==hashlib.sha256(expected).digest()
-              print('IndexNow article HTTP',status,'published_content_matches',published)
-              if not published:
-                  print('IndexNow SKIPPED: published article differs from repository'); raise SystemExit(0)
-              payload=json.dumps({'host':host,'key':key,'keyLocation':key_url,'urlList':[url]}).encode()
-              req=urllib.request.Request('https://api.indexnow.org/indexnow',data=payload,headers={'Content-Type':'application/json; charset=utf-8','User-Agent':'GenbaSearchAudit/1.0'},method='POST')
-              try:
-                  with urllib.request.urlopen(req,timeout=15) as resp: print('IndexNow HTTP',resp.status,'submitted_urls',1)
-              except urllib.error.HTTPError as e: print('IndexNow HTTP',e.code,'submitted_urls',1)
-              # No retry, no bulk submissions, no submission on manual dispatch or rerun.
-          except urllib.error.HTTPError as e: print('IndexNow preflight HTTP',e.code)
-          except Exception as e: print('IndexNow preflight error',type(e).__name__)
-          PY
+          set -eu
+          git clone --quiet --no-tags https://github.com/tsumagi-cho/genba.git site
+          git -C site checkout --quiet --detach "$GITHUB_SHA"
+      - name: Test IndexNow candidate logic without notification
+        working-directory: site
+        run: python3 scripts/indexnow_notify.py --self-test
+      - name: Verify new or changed articles and notify IndexNow once
+        if: github.event_name == 'push' && github.run_attempt == 1
+        working-directory: site
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: python3 scripts/indexnow_notify.py --before "$BEFORE" --head "$GITHUB_SHA" --send
