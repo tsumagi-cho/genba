@@ -117,6 +117,26 @@ def candidates(before, head):
         results.append(path)
     return results
 
+# One-time recovery: run 48105792607/job 147617038369 recorded NO POST.
+# Restricted to the next direct push after the reviewed parent; no replay.
+RECOVERY_PARENT = "1015754cc202ac13bc67e3eb391c7e7b02974262"
+RECOVERY_REV = "f0f403fb53d8cdcc2618737705b8c4ba1294ebb6"
+RECOVERY_PATH = "articles/concrete-core-testing.html"
+
+def recovery_candidate(before, head):
+    if before != RECOVERY_PARENT:
+        return []
+    if git("rev-parse", head + "^").decode().strip() != before:
+        return []
+    if RECOVERY_PATH not in listed(blob(head, "sitemap.xml")):
+        return []
+    original = fingerprint(blob(RECOVERY_REV, RECOVERY_PATH))
+    current = fingerprint(blob(head, RECOVERY_PATH))
+    if not original or original != current:
+        return []
+    print("RECOVERY confirmed previous NO POST", RECOVERY_PATH)
+    return [RECOVERY_PATH]
+
 def fetch(url):
     req = urllib.request.Request(url, headers={"User-Agent": "GenbaIndexNow/1.0",
                                                "Cache-Control": "no-cache"})
@@ -141,7 +161,8 @@ def published_paths(paths, head):
     pending = set(paths)
     ready = set()
     # Retry read-only verification, never the notification POST.
-    for attempt in range(5):
+    deadline = time.monotonic() + 120
+    for attempt in range(13):
         try:
             public = listed(fetch(BASE + "sitemap.xml"))
         except Exception as exc:
@@ -157,10 +178,13 @@ def published_paths(paths, head):
         pending -= ready
         if not pending:
             break
-        if attempt < 4:
-            time.sleep(8)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or attempt == 12:
+            break
+        time.sleep(min(10, remaining))
     for path in sorted(pending):
-        print("SKIP not yet published or mismatch", path)
+        print("PENDING not yet published or mismatch", path, "head", head,
+              "fingerprint", fingerprint(blob(head, path)))
     return sorted(ready)
 
 def notify(paths, key, key_url):
@@ -191,6 +215,7 @@ def self_test():
     assert fingerprint(b"<main>no article</main>") is None
     assert listed(("<urlset><url><loc>" + BASE + "articles/test.html</loc></url>"
                    "<url><loc>" + BASE + "index.html</loc></url></urlset>").encode()) == {"articles/test.html"}
+    assert recovery_candidate("not-the-reviewed-parent", "unused") == []
     print("SELF TEST OK (no network notification)")
 
 def main():
@@ -208,7 +233,8 @@ def main():
     if not ancestor(BASELINE, args.before) or not ancestor(args.before, args.head):
         print("SKIP non-linear or pre-baseline history")
         return 0
-    paths = candidates(args.before, args.head)
+    paths = sorted(set(candidates(args.before, args.head) +
+                       recovery_candidate(args.before, args.head)))
     print("CANDIDATES", json.dumps(paths))
     if not paths or not args.send:
         print("NO POST (empty or dry run)")
