@@ -38,6 +38,29 @@ box.addEventListener('input',e=>{if(!e.isComposing)search();});box.addEventListe
   else normalizeInternalArrows();
 })();
 
+// Keep ordinary site navigation private; Amazon sponsored links may send only the
+// HTTPS origin, not article paths, search terms or URL query parameters.
+// No click listener, redirect, network request, tracking-ID rewrite or synthetic click.
+(() => {
+  const initAmazonReferralPolicy = () => {
+    for (const link of document.querySelectorAll('a[rel~="sponsored"][href]')) {
+      let url;
+      try { url = new URL(link.getAttribute('href'), location.href); } catch { continue; }
+      if (url.protocol !== 'https:' || url.username || url.password || url.port) continue;
+      const direct = ['www.amazon.co.jp','amazon.co.jp'].includes(url.hostname)
+        && url.searchParams.getAll('tag').length === 1
+        && url.searchParams.get('tag') === 'genbatsunagi-22';
+      const short = ['amzn.to','www.amzn.to'].includes(url.hostname);
+      if (!direct && !short) continue;
+      link.referrerPolicy = 'strict-origin-when-cross-origin';
+      link.relList.remove('noreferrer');
+      if (link.target === '_blank') link.relList.add('noopener');
+    }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',initAmazonReferralPolicy,{once:true});
+  else initAmazonReferralPolicy();
+})();
+
 // Consistent affiliate identification in the footer. Static copies on the home
 // and DIY pages also work without JavaScript; in-article ad labels stay intact.
 (() => {
