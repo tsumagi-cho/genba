@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://tsumagi-cho.github.io/genba/"
 issues = []
+amazon_inventory = []
 stats = collections.Counter()
 descriptions = collections.defaultdict(list)
 titles = collections.defaultdict(list)
@@ -137,11 +138,25 @@ for f in pages:
         if target is not None and not target.exists(): issue(p,"broken_internal_link",href)
         rel = set(a.get("rel","").split())
         event = a.get("data-s4u-event","")
-        if host in ("amazon.co.jp","www.amazon.co.jp") and "tag" in urllib.parse.parse_qs(u.query):
-            stats["amazon_links"] += 1
-            if urllib.parse.parse_qs(u.query).get("tag") != ["genbatsunagi-22"]: issue(p,"amazon_tag_review",href)
+        if host in ("amazon.co.jp","www.amazon.co.jp","amzn.to","www.amzn.to"):
+            short = host in ("amzn.to","www.amzn.to")
+            params = urllib.parse.parse_qs(u.query, keep_blank_values=True)
+            tags = params.get("tag", [])
+            kind = ("short" if short else "product" if re.search(r"/(?:dp|gp/product)/[A-Z0-9]{10}(?:/|$)", u.path, re.I)
+                    else "search" if u.path.rstrip("/") == "/s" else "other")
+            stats["amazon_all_links"] += 1
+            stats["amazon_" + kind + "_links"] += 1
+            if tags and not short: stats["amazon_links"] += 1
+            if short: issue(p,"amazon_short_review","Check original SiteStripe link in account; no automated redirect: "+href)
+            elif tags != ["genbatsunagi-22"]: issue(p,"amazon_tag_review",href)
+            if u.scheme != "https": issue(p,"amazon_scheme_review",href)
             if "sponsored" not in rel: issue(p,"amazon_rel_missing",href)
+            policy = a.get("referrerpolicy") or page.meta("referrer")
+            if policy == "no-referrer" or "noreferrer" in rel: issue(p,"amazon_referrer_review",href)
             if event!="amazon-click" or not analytics: issue(p,"amazon_event_review",href)
+            amazon_inventory.append({"file": str(p), "kind": kind, "href": href, "tags": tags,
+                                     "rel": sorted(rel), "referrer_policy": policy,
+                                     "event_configured": event == "amazon-click" and bool(analytics)})
         if href.startswith("https://www.navida.ne.jp/snavi/100401_1.html"):
             company_count += 1
             stats["company_links"] += 1
@@ -164,8 +179,8 @@ if os.environ.get("CHECK_PUBLIC")=="1":
             http.append({"url":url,"error":str(exc)})
 result = {"commit":subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
           "counts":dict(stats),"issue_counts":dict(collections.Counter(i["rule"] for i in issues)),
-          "issues":issues,"public_http":http,
-          "limitations":"Static checks only; no real-device, contrast, tap-size, external-link, search-index, traffic or click-count verification. Missing fields are review candidates."}
+          "issues":issues,"amazon_inventory":amazon_inventory,"public_http":http,
+          "limitations":"Static checks only; no real-device, contrast, tap-size, external-link, search-index, traffic or click-count verification. Missing fields are review candidates. Amazon inventory is static; short URLs are never resolved, and account validity, attribution and actual click counts require Amazon reports or official tools."}
 out=ROOT/"audit-output"
 out.mkdir(exist_ok=True)
 (out/"report.json").write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
