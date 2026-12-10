@@ -142,6 +142,9 @@ for f in pages:
             short = host in ("amzn.to","www.amzn.to")
             params = urllib.parse.parse_qs(u.query, keep_blank_values=True)
             tags = params.get("tag", [])
+            if not short and not tags and "sponsored" not in rel and u.path.startswith("/gp/help/"):
+                stats["amazon_nonaffiliate_help_links"] += 1
+                continue
             kind = ("short" if short else "product" if re.search(r"/(?:dp|gp/product)/[A-Z0-9]{10}(?:/|$)", u.path, re.I)
                     else "search" if u.path.rstrip("/") == "/s" else "other")
             stats["amazon_all_links"] += 1
@@ -152,7 +155,9 @@ for f in pages:
             if u.scheme != "https": issue(p,"amazon_scheme_review",href)
             if "sponsored" not in rel: issue(p,"amazon_rel_missing",href)
             policy = a.get("referrerpolicy") or page.meta("referrer")
-            if policy == "no-referrer" or "noreferrer" in rel: issue(p,"amazon_referrer_review",href)
+            if policy == "no-referrer" or "noreferrer" in rel:
+                shared_policy = any(a.get("src") in ("../catalog.js","/genba/catalog.js","catalog.js") for a in page.attrs("script")) and "initAmazonReferralPolicy" in catalog and "sponsored" in rel and (short or tags == ["genbatsunagi-22"])
+                issue(p,"amazon_referrer_shared_review" if shared_policy else "amazon_referrer_review",href)
             if event!="amazon-click" or not analytics: issue(p,"amazon_event_review",href)
             amazon_inventory.append({"file": str(p), "kind": kind, "href": href, "tags": tags,
                                      "rel": sorted(rel), "referrer_policy": policy,
